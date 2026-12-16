@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
 class OrderItem extends Model
@@ -28,7 +29,9 @@ class OrderItem extends Model
     }
 
     /**
-     * Summary of upsert
+     * Using upsert because the pivot table doesn't have a dedicated id
+     * Rows are identified by two colums (order_id, product_id)
+     * 
      * @param array {order_id:string, product_id:string, quantity:int, unit_price:int|null} $rows
      * 
      * @return int
@@ -41,5 +44,29 @@ class OrderItem extends Model
         }
 
         return static::query()->upsert($rows, self::UNIQUE_BY, $updateColumns);
+    }
+
+    /**
+     * Using upsert here instead of DB::updateFrom() for readablility
+     * Orders shouldn't have hundreds of items so eager loading is enough for optimalisation
+     * 
+     * @param Collection $orderItems
+     * @return int
+     */
+    public static function upsertPrices(Collection $orderItems): int
+    {
+        $orderItems->load('product');
+
+        $rows = [];
+        foreach ($orderItems as $orderItem) {
+            $rows[] = [
+                "order_id"      => $orderItem->order_id,
+                "product_id"    => $orderItem->product_id,
+                "quantity"      => $orderItem->quantity,
+                "unit_price"    => $orderItem->product->price,
+            ];
+        }
+
+        return static::query()->upsert($rows, self::UNIQUE_BY, ['unit_price']);
     }
 }
