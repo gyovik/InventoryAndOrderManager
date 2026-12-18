@@ -109,6 +109,13 @@ class Order extends Model
             throw new InvalidOrderStateException('Somehow we don\'t have your details');
         }
 
+        $this->items->load('product');
+
+        foreach($this->items as $item) {
+            if (! $item->product->is_available) {
+                throw new InvalidOrderStateException('One of the items (' . $item->product->name . ') in your cart is no longer available');
+            }
+        }
     }
 
     public function markAsPaid(?Carbon $at = null): self

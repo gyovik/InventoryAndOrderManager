@@ -30,7 +30,7 @@ class OrderSeeder extends Seeder
         }
 
         // Get procudts ids to add them to order as order items
-        $productIds = Product::pluck('id')->toArray();
+        $productIds = Product::pluck('id')->where('is_available', true)->toArray();
 
         $weightedCountsByState = $this->weightStates([
             'unpaid' => 15,
