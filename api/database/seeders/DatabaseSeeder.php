@@ -20,6 +20,7 @@ class DatabaseSeeder extends Seeder
             ProductSeeder::class,
             StockSeeder::class,
             AddressSeeder::class,
+            OrderSeeder::class,
         ]);
     }
 }

@@ -32,11 +32,10 @@ class OrderItem extends Model
      * Using upsert because the pivot table doesn't have a dedicated id
      * Rows are identified by two colums (order_id, product_id)
      * 
-     * @param array {order_id:string, product_id:string, quantity:int, unit_price:int|null} $rows
-     * 
+     * @param array<int, array{order_id:int, product_id:int, quantity:int, unit_price:int|null}> $rows
      * @return int
      */
-    public static function upsertItems(array $rows)
+    public static function upsertItems(array $rows): int
     {
         $updateColumns = ['quantity'];
         if (\array_key_exists('unit_price', $rows[0])) {

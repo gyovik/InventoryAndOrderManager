@@ -66,6 +66,11 @@ class Order extends Model
         OrderItem::upsertPrices($this->items);
     }
 
+    private function alreadyShipped(): bool
+    {
+        return $this->shipped_at !== null;
+    }
+
     private function fillShipTo(): void
     {
         // Get the selected address and customer details as array, cast will convert it to JSON
@@ -109,7 +114,7 @@ class Order extends Model
     public function markAsPaid(?Carbon $at = null): self
     {
         DB::transaction(function () use ($at) {
-            // Lock the data for this transaction, and get the most up to date data into the current model object
+            // Lock the data for this transaction, and get the most up to date data into the current object
             static::lockForUpdate()->find($this->id);
             $this->refresh();
 
@@ -127,6 +132,65 @@ class Order extends Model
 
         $this->load('items');
 
+        return $this;
+    }
+
+    public function markAsShipped(?Carbon $at = null): self
+    {
+        DB::transaction(function () use ($at) {
+            // Lock the data for this transaction, and get the most up to date data into the current object
+            static::lockForUpdate()->find($this->id);
+            $this->refresh();
+
+            //  Make sure we can make the order shipped
+            if (! $this->alreadyPaid()) {
+                throw new InvalidOrderStateException('Order has to be paid before shipping');
+            }
+
+            if ($this->alreadyShipped()) {
+                throw new InvalidOrderStateException('Order already shipped');
+            }
+
+            if ($at !== null && $at < $this->paid_at) {
+                throw new InvalidOrderStateException('Shipped at date should be after paid at');
+            }
+
+            // Make it shipped and save
+            $this->shipped_at = $at ?? Carbon::now();
+            $this->save();
+        });
+
+        return $this;
+    }
+
+    public function markAsCanceled(?Carbon $at = null): self
+    {
+        DB::transaction(function () use ($at) {
+            // Lock the data for this transaction, and get the most up to date data into the current object
+            static::lockForUpdate()->find($this->id);
+            $this->refresh();
+
+            //  Make sure we can make the order canceled
+            if ($this->hasBeenCanceled()) {
+                throw new InvalidOrderStateException('Order already canceled');
+            }
+
+            if ($this->alreadyShipped()) {
+                throw new InvalidOrderStateException('Order cannot be canceled if it has been shipped');
+            }
+
+            if ($this->alreadyPaid()) {
+                throw new InvalidOrderStateException('Order cannot be canceled if it has been paid');
+            }
+
+            if ($at !== null && $at < $this->created_at) {
+                throw new InvalidOrderStateException('Cancled at date should be after created at');
+            }
+
+            // Make it canceled and save
+            $this->canceled_at = $at ?? Carbon::now();
+            $this->save();
+        });
         return $this;
     }
 }
