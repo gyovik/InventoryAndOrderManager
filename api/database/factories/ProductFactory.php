@@ -40,4 +40,18 @@ class ProductFactory extends Factory
             );
         });
     }
+
+    public function available()
+    {
+        return $this->state(fn (array $attributes) => [
+            'is_available' => true,
+        ]);
+    }
+
+    public function notAvailable()
+    {
+        return $this->state(fn (array $attributes) => [
+            'is_available' => false,
+        ]);
+    }
 }
