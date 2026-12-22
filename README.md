@@ -2,7 +2,6 @@
 
 ## Description
 This is an application that can handle customer orders and inventory.
-The purpose of the project is to learn and show my skills using Docker, NGINX, PostgreSQL, Laravel, React
 
 ## Tech Stack
 - Laravel 13
@@ -11,6 +10,7 @@ The purpose of the project is to learn and show my skills using Docker, NGINX, P
 - Mailpit
 - Nginx
 - PHP-FPM
+- Pest
 
 all in Docker 
 
@@ -24,12 +24,20 @@ No need for PHP or Composer on your machine
 Create a clone from the git repo and cd to the project folder then
 copy api/.env.example to api/.env, and these docker commands:
 ```shell
+cp api/.env.example api/.env
 docker compose up -d --build
 docker compose exec api composer install
 docker compose exec api php artisan key:generate
-docker compose exec api php artisan migrate
+docker compose exec api php artisan migrate --seed
 ```
-Reach the site's API at http://localhost:8000
+
+Quick check that everything worked as expected:
+```shell
+docker compose exec postgresdb psql -U admin -d inventory_app -c "SELECT count(*) FROM orders;"
+```
+It should show 10,000 orders
+
+Nginx answers at http://localhost:8000 , the endpoints are on the roadmap
 
 ## Services and Ports
 |Service    |Port (localhost)|
@@ -40,10 +48,36 @@ Reach the site's API at http://localhost:8000
 |Mailpit    |8025           |
 |SMTP       |1025           |
 
-## Db credentials (for dev only)
-|Database       |User       |Password   |
-|---------------|-----------|-----------|
-|inventory_app  |admin      |password   |
+Database credentials for dev are defined in docker-compose.yml 
+
+## Seeded data and dev logins
+Users: 12 staff, 3 manager and 500 customer accounts seeded. These are the fixed test logins for roles: customer@example.com, staff@example.com and manager@example.com. The passwords are stored in UserSeeder.php
+
+Seeded 10,000 orders with weighted statuses (unpaid, paid, shipped, canceled)
+
+15 categories, 2000 products with categories and 4 warehouses
+
+## Testing
+Using Pest on a separate testing database. 
+```shell
+docker compose exec postgresdb psql -U admin -d inventory_app -c "CREATE DATABASE inventory_app_testing;"
+```
+Use this command:
+```shell
+docker compose exec api ./vendor/bin/pest
+```
+Or to run that one test file:
+```shell
+docker compose exec api ./vendor/bin/pest tests/Feature/OrderLifeCycleTest.php
+```
+
+## Business rules
+ Order should follow one of these routes:
+unpaid -> paid -> shipped or unpaid -> canceled
+Rules:
+ - Prices and ship to addresses (with customer details) are frozen at payment
+ - Products that have orders are never hard deleted, discontinued flagged with is_available
+ - Invalid transitions return a HTTP 409 status (request conflict with the current state of the target resource)
 
 ## Useful commands
 For the logs you can run:
@@ -61,4 +95,10 @@ docker compose exec api php artisan migrate:fresh --seed
 >docker compose down -v
 >```
 >it will remove all data volumes.
+
+## Roadmap
+ - cart
+ - stock deduction on payment
+ - endpoints
+ - Sanctum and React
 
